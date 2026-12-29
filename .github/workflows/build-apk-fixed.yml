@@ -1,0 +1,56 @@
+name: Build APK fixed
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          set -e
+          if [ ! -f OMR-PRO-CHECK-PROJECT.zip ]; then
+            echo "::error::OMR-PRO-CHECK-PROJECT.zip repository ke root me upload nahi hai."
+            exit 1
+          fi
+          unzip -o OMR-PRO-CHECK-PROJECT.zip
+          test -f app/build.gradle
+          test -f app/src/main/assets/index.html
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Accept Android licenses (runner SDK)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+
+      - name: Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Name the file
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/OMR-PRO-CHECK.apk
+          ls -la out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OMR-PRO-CHECK-apk
+          path: out/OMR-PRO-CHECK.apk
